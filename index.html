@@ -108,19 +108,28 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--rule);font-si
 .raw table{width:100%;border-collapse:collapse;font-size:13px}
 .raw td{border-bottom:1px solid var(--rule);padding:4px 8px;font-family:var(--font-data);overflow-wrap:anywhere}
 .raw summary{cursor:pointer;color:var(--accent);font-size:13px}
+.body-layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:860px){.body-layout{grid-template-columns:1fr}}
+.bform{display:flex;flex-direction:column;gap:8px}
+.bf{display:flex;align-items:center;gap:8px;font-size:14px;flex-wrap:wrap}
+.bf input,.bf select{flex:1 1 120px;min-width:0}
+#b-out .stats{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+#b-list .btn{white-space:nowrap}
+#b-list td{vertical-align:middle}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>식품 성분 돋보기</h1>
-    <p class="sub">식약처 식품영양성분 DB로 영양성분을 찾고, 원재료명으로 식품첨가물과 가공 단계(NOVA)를 판정해요.</p>
+    <p class="sub">식약처 식품영양성분 DB로 영양성분을 찾고, 원재료명으로 식품첨가물과 가공 단계(NOVA)를 판정해요. 첨가물이 몸에 흡수되는 양과 기준 대비 비율도 계산해요.</p>
   </header>
 
   <nav role="tablist">
     <button role="tab" data-tab="search" aria-selected="true">제품 검색</button>
     <button role="tab" data-tab="meal" aria-selected="false">급식 분석</button>
     <button role="tab" data-tab="custom" aria-selected="false">원재료 분석</button>
+    <button role="tab" data-tab="body" aria-selected="false">체내 영향</button>
     <button role="tab" data-tab="stats" aria-selected="false">식품유형 통계</button>
     <button role="tab" data-tab="criteria" aria-selected="false">판정 기준</button>
     <button role="tab" data-tab="check" aria-selected="false">연결 확인</button>
@@ -160,6 +169,39 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--rule);font-si
     <textarea id="c-ing" placeholder="예: 정제수, 액상과당, 구연산, 합성향료, 안식향산나트륨"></textarea>
     <div class="row" style="margin-top:8px"><input id="c-name" placeholder="식품 이름 (선택)" aria-label="식품 이름"><button class="btn" id="c-go">분석하기</button></div>
     <div id="c-detail" class="detail" style="margin-top:20px"></div>
+  </section>
+
+  <section id="tab-body" hidden>
+    <p class="note" style="margin:0 0 12px">오늘 먹은 식품 속 첨가물의 양을 넣으면, 공통식 <b>A = A_max × D ÷ (K + D)</b>로 몸에 흡수되는 양, 기준 대비 비율, 시간이 지난 뒤 몸에 남은 양을 계산해요.</p>
+    <div class="body-layout">
+      <div class="panel">
+        <h3 class="sec">내 정보</h3>
+        <label class="bf">체중 <input id="b-weight" type="number" min="20" max="200" step="0.5" inputmode="decimal"> kg</label>
+        <h3 class="sec" style="margin-top:18px">먹은 것 추가</h3>
+        <form id="b-form" class="bform">
+          <label class="bf">첨가물 <select id="b-key">
+            <option value="vitaminC">비타민C</option><option value="caffeine">카페인</option><option value="nitrite">아질산 (햄·소시지)</option><option value="unknown">기타 (자료 없음)</option>
+          </select></label>
+          <label class="bf">식품 이름 <input id="b-name" placeholder="예: 비타500 (선택)"></label>
+          <div id="b-mg-wrap"><label class="bf">첨가물 양 <input id="b-mg" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 500"> mg</label></div>
+          <div id="b-food-wrap" hidden>
+            <label class="bf">먹은 양 <input id="b-grams" type="number" min="0" step="any" inputmode="decimal" placeholder="예: 50"> g</label>
+            <label class="bf">농도 <input id="b-conc" type="number" min="0" step="any" inputmode="decimal"> mg/kg</label>
+          </div>
+          <label class="bf">먹은 때 <input id="b-ago" type="number" min="0" step="0.5" value="0" inputmode="decimal"> 시간 전</label>
+          <button class="btn">추가</button>
+        </form>
+        <p class="note" id="b-hint"></p>
+        <p class="note" style="margin-top:10px">예시로 넣어 보기</p>
+        <div id="b-presets" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        <h3 class="sec" style="margin-top:18px">오늘 먹은 것</h3>
+        <div id="b-list"></div>
+        <label class="bf" style="margin-top:12px">잔류량 볼 시각: 지금부터 <input id="b-later" type="number" min="0" max="48" step="0.5" inputmode="decimal"> 시간 뒤</label>
+        <button type="button" class="btn ghost" id="b-clear" style="margin-top:8px">모두 지우기</button>
+      </div>
+      <div id="b-out" class="detail"></div>
+    </div>
+    <details class="panel" id="b-model" style="margin-top:22px"></details>
   </section>
 
   <section id="tab-stats" hidden>
@@ -207,7 +249,7 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--rule);font-si
 
   <footer>
     영양성분 출처: 공공데이터포털 식품의약품안전처_식품영양성분DB정보. 비율은 1일 영양성분 기준치(열량 2,000kcal, 나트륨 2,000mg, 당류 100g 등) 대비예요.
-    가공 단계 판정은 원재료명을 바탕으로 한 추정이며, 첨가물의 양은 판단하지 않아요. 실험 기록은 이 브라우저에만 저장돼요.
+    가공 단계 판정은 원재료명을 바탕으로 한 추정이며, 첨가물의 양은 판단하지 않아요. 체내 흡수량은 문헌값으로 만든 공통식에 따른 교육용 추정값이에요. 실험 기록은 이 브라우저에만 저장돼요.
   </footer>
 </div>
 
@@ -218,7 +260,7 @@ const ADD = [
   {a:['안식향산나트륨','안식향산','벤조산'],cls:'보존료',mk:0,why:'산성 환경에서 이온화되지 않은 분자가 미생물 세포막을 통과해 증식을 막아요. 그래서 pH가 낮은 음료에 주로 써요.'},
   {a:['소브산칼륨','소브산','솔빈산','프로피온산','데히드로초산'],cls:'보존료',mk:0,why:'곰팡이와 효모의 효소 작용을 방해해 증식을 늦춰요. 산성일수록 효과가 커요.'},
   {a:['보존료'],cls:'보존료',mk:0,generic:1,why:'미생물이 자라는 것을 막아 식품이 상하지 않게 해요.'},
-  {a:['아스코르브산나트륨','아스코르브산','비타민c'],cls:'산화방지제',mk:0,why:'자기가 먼저 산화되면서 다른 성분의 산화를 막아요.'},
+  {a:['아스코르브산나트륨','아스코르빈산나트륨','아스코르브산','아스코르빈산','비타민c'],cls:'산화방지제',mk:0,why:'자기가 먼저 산화되면서 다른 성분의 산화를 막아요.'},
   {a:['토코페롤','비타민e'],cls:'산화방지제',mk:0,why:'지방이 산패할 때 생기는 자유 라디칼에 전자를 내주어 연쇄 반응을 끊어요.'},
   {a:['산화방지제','에리토브산'],cls:'산화방지제',mk:0,generic:1,why:'산소와의 반응을 막아 맛과 색이 변하지 않게 해요.'},
   {a:['구연산','사과산','젖산'],cls:'산도조절제',mk:0,why:'수소 이온을 내놓아 pH를 낮추고 신맛을 내요. pH가 낮으면 보존료도 더 잘 작용해요.',lab:'pH 시험지나 자색 양배추 지시약으로 산성을 확인할 수 있어요.'},
@@ -326,7 +368,7 @@ function summaryHTML(a){
 }
 function analysisHTML(name,raw,id,meta,src){
   const a=analyze(raw);
-  return verdictHTML(name,raw,a,meta+(src?' · 원재료 출처: '+src:''))+summaryHTML(a)+`<section><h3 class="sec">첨가물<small>${a.adds.length}개 · 초가공 지표 ${a.markers.length}개</small></h3>${additivesHTML(a)}</section>`+labHTML(id,a);
+  return verdictHTML(name,raw,a,meta+(src?' · 원재료 출처: '+src:''))+summaryHTML(a)+`<section><h3 class="sec">첨가물<small>${a.adds.length}개 · 초가공 지표 ${a.markers.length}개</small></h3>${additivesHTML(a)}</section>`+labHTML(id,a)+(window.SunduckBody?window.SunduckBody.hintHTML(name,a):'');
 }
 document.addEventListener('change',e=>{const s=e.target.closest('select[data-lab]');if(!s)return;const d=loadLab(s.dataset.id);d[s.dataset.lab]=s.value;saveLab(s.dataset.id,d);s.closest('tr').lastElementChild.innerHTML=labText(s.value);});
 
@@ -418,7 +460,7 @@ $('#check-btn').addEventListener('click',async()=>{const out=$('#check');out.inn
 /* ================= 탭 ================= */
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  ['search','custom','stats','criteria','check'].forEach(t=>$('#tab-'+t).hidden=t!==b.dataset.tab);
+  ['search','custom','body','stats','criteria','check'].forEach(t=>$('#tab-'+t).hidden=t!==b.dataset.tab);
 }));
 </script>
 <script>
@@ -566,12 +608,14 @@ async function showMeal(i){
       <div class="hbar"><span>초가공(NOVA 4)</span><div class="t"><i style="width:${pct(s.g4)}%;background:var(--g4)"></i></div><span class="v">${pct(s.g4)}%</span></div>
       ${s.nit?`<div class="hbar"><span>아질산나트륨</span><div class="t"><i style="width:${pct(s.nit)}%;background:var(--g3)"></i></div><span class="v">${pct(s.nit)}%</span></div>`:''}
       ${s.cls.map(([c,v])=>`<div class="hbar"><span>${esc(c)}</span><div class="t"><i style="width:${pct(v)}%;background:var(--accent)"></i></div><span class="v">${pct(v)}%</span></div>`).join('')}
-      <p class="note">급식 ${esc(q)}에 이 첨가물이 들어있을 가능성으로 해석해요.${s.nit?' 아질산염은 동아리 그리스 반응 실험으로 직접 확인할 수 있어요.':''}</p>`;
+      <p class="note">급식 ${esc(q)}에 이 첨가물이 들어있을 가능성으로 해석해요.${s.nit?' 아질산염은 동아리 그리스 반응 실험으로 직접 확인할 수 있어요.':''}</p>
+      ${s.nit?`<button type="button" class="btn ghost" data-body-prefill="nitrite" data-name="급식 ${esc(q)}" style="margin-top:6px">아질산 흡수량 계산하기</button>`:''}`;
   }
 }
 
 /* 급식 탭 보이기/숨기기 */
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{$('#tab-meal').hidden=b.dataset.tab!=='meal';}));
 </script>
+<script type="module" src="./body-ui.js"></script>
 </body>
 </html>
